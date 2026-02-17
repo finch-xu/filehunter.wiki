@@ -1,0 +1,21 @@
+**FileHunter Wiki**
+
+🇬🇧 **English**
+- [[Home]]
+- [[Configuration Reference|Configuration-Reference]]
+- [[Configuration Examples|Configuration-Examples]]
+- [[Search Modes|Search-Modes]]
+- [[Routing]]
+- [[Deployment]]
+- [[Security]]
+
+---
+
+🇨🇳 **中文**
+- [[首页|Home-zh]]
+- [[配置参考|Configuration-Reference-zh]]
+- [[配置示例|Configuration-Examples-zh]]
+- [[搜索模式|Search-Modes-zh]]
+- [[路由机制|Routing-zh]]
+- [[部署指南|Deployment-zh]]
+- [[安全特性|Security-zh]]
