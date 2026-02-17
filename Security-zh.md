@@ -125,6 +125,34 @@ max_file_size = "500MB"
 
 仅允许 `GET` 和 `HEAD` HTTP 方法。所有其他方法会收到 **405 Method Not Allowed** 响应。通过阻止写操作，最大程度地减少攻击面。
 
+## 🚦 按 IP 速率限制
+
+FileHunter 内置了可选的基于 GCRA 的按 IP 速率限制器，由 `governor` crate 驱动。启用后，每个客户端 IP 地址会被独立跟踪和限流。
+
+**工作原理：**
+
+1. 每个传入请求按客户端 IP 地址进行分组
+2. 速率限制器使用通用信元速率算法（GCRA）决定是否允许或拒绝请求
+3. 如果请求超出配置的速率，返回 **429 Too Many Requests** 响应，并附带 `Retry-After` 头指示客户端应等待的秒数
+4. 后台清理任务定期从速率限制器的内部状态中移除过期条目，防止内存增长
+
+**配置方式：**
+
+```toml
+[server.rate_limit]
+enabled = true
+requests_per_second = 10         # 每个 IP 的持续请求速率
+burst_size = 30                  # 允许超出基准速率的短时突发量
+cleanup_interval = 600           # 清理任务间隔（秒）
+```
+
+**要点说明：**
+
+- 速率限制**默认禁用**，需通过 `enabled = true` 显式启用。
+- `burst_size` 决定了在限流生效前可以发送的短时突发请求数。建议 >= `requests_per_second`。
+- `Retry-After` 头的值始终至少为 1 秒。
+- 速率限制在**所有其他请求处理之前**进行检查（方法检查、Content-Length、文件搜索），最大程度减少被限流请求的资源消耗。
+
 ## ✅ 配置验证
 
 配置文件在启动时进行以下验证检查：

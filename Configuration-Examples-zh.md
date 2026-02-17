@@ -2,7 +2,7 @@
 
 > 常见部署场景的真实配置示例。
 
-本页面提供完整的、可直接复制使用的 FileHunter 配置示例。每个示例针对一个具体的部署场景，包含完整的 TOML 配置及关键设计决策的说明。所有字段及其默认值的完整参考，请查看 [Home](Home) 页面。
+本页面提供完整的、可直接复制使用的 FileHunter 配置示例。每个示例针对一个具体的部署场景，包含完整的 TOML 配置及关键设计决策的说明。所有字段及其默认值的完整参考，请查看[[配置参考|Configuration-Reference-zh]]。
 
 ---
 
@@ -230,7 +230,72 @@ root = "/data/raw-assets"
 
 ---
 
-## 7. 🏭 生产环境完整配置
+## 7. 🌐 前端应用 CORS 配置
+
+启用 CORS 允许不同域名的前端应用直接从 FileHunter 获取文件。本示例限制只允许两个特定来源访问，并启用凭证以支持认证请求。
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.cors]
+enabled = true
+allow_origins = ["https://app.example.com", "https://admin.example.com"]
+allow_methods = ["GET", "HEAD", "OPTIONS"]
+allow_headers = ["Authorization", "Content-Type"]
+expose_headers = ["Content-Length", "Content-Type"]
+max_age = 3600                   # 预检响应缓存 1 小时
+allow_credentials = true         # 允许携带 Cookie / Authorization 头
+
+[[locations]]
+prefix = "/"
+
+[[locations.paths]]
+root = "/data/files"
+```
+
+**要点说明：**
+
+- `enabled = true` 激活 CORS 头注入。未设置此项时，无论其他配置如何，都不会添加 CORS 头。
+- 当 `allow_credentials = true` 时，必须列出具体来源而非 `"*"`（这是 CORS 规范的要求）。
+- `allow_headers` 可设为 `["*"]` 接受任何请求头，或限定为具体头如 `["Authorization"]` 以实现更严格的控制。
+- `max_age = 3600` 告知浏览器将预检响应缓存 1 小时，减少 OPTIONS 请求数量。
+- 预检（OPTIONS）请求由 CORS 层自动处理。
+
+---
+
+## 8. 🚦 公共 API 速率限制
+
+通过限制每个客户端 IP 的持续速率为每秒 20 个请求、突发配额 50 个，保护公开的 FileHunter 实例免受滥用。
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.rate_limit]
+enabled = true
+requests_per_second = 20         # 每个 IP 的持续速率
+burst_size = 50                  # 允许短时突发
+cleanup_interval = 300           # 每 5 分钟清理过期条目
+
+[[locations]]
+prefix = "/"
+
+[[locations.paths]]
+root = "/data/public"
+```
+
+**要点说明：**
+
+- `enabled = true` 激活按 IP 速率限制。未设置此项时，所有请求均不受限制。
+- `requests_per_second` 设置长期持续速率。`burst_size` 允许临时超出此速率的峰值（例如浏览器同时发起多个图片请求）。
+- 当客户端超出限制时，会收到 `429 Too Many Requests` 响应，附带 `Retry-After` 头指示需要等待的时间。
+- `cleanup_interval` 控制后台任务清理过期条目的频率。较低的值可以更快释放内存，但会消耗略多的 CPU。
+- 速率限制在所有其他请求处理之前检查（方法检查、文件搜索），因此被限流的请求对服务器影响最小。
+
+---
+
+## 9. 🏭 生产环境完整配置
 
 一个全面的配置，显式设置并注释了所有字段。适合作为生产环境部署的起始模板。
 
@@ -245,6 +310,20 @@ max_body_size = "1MB"             # Content-Length 限制（超出返回 413）
 http2_max_streams = 256           # 每连接 HTTP/2 并发流数
 max_file_size = "50MB"            # 全局文件大小限制（0 = 无限制）
 stream_buffer_size = "128KB"      # 响应流式传输块大小
+
+# CORS — 允许 CDN 消费者
+[server.cors]
+enabled = true
+allow_origins = ["*"]             # 公共 CDN，允许任意来源
+allow_methods = ["GET", "HEAD"]
+max_age = 86400
+
+# 速率限制 — 防止滥用
+[server.rate_limit]
+enabled = true
+requests_per_second = 50
+burst_size = 100
+cleanup_interval = 300
 
 # 高优先级图片服务
 [[locations]]
@@ -307,7 +386,7 @@ root = "/data/general"
 
 ---
 
-## 8. 🐳 Docker 部署
+## 10. 🐳 Docker 部署
 
 完整的 Docker 部署方案，包含 TOML 配置和匹配的 `docker-compose.yml`。容器内的路径必须与 TOML 中的 `root` 字段一致。
 

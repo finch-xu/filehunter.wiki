@@ -14,6 +14,8 @@
 - **Async streaming** — built on tokio + hyper 1.x with `ReaderStream` chunked transfer
 - **HTTP/1.1 & HTTP/2 auto negotiation** — seamless protocol support via hyper-util
 - **Security hardened** — path traversal protection, dotfile blocking, null byte rejection, symlink escape prevention
+- **CORS support** — configurable cross-origin resource sharing with fine-grained origin, method, and header control
+- **Per-IP rate limiting** — GCRA-based rate limiter with configurable burst size and automatic cleanup
 - **Human-friendly TOML config** — sizes like `"10MB"`, intuitive `[[locations]]` array syntax
 - **Tiny binary** — ~3 MB with LTO + strip enabled
 
@@ -50,7 +52,7 @@ root = "/data/files"
 | Page | Description |
 |------|-------------|
 | [[Configuration Reference]] | Complete field reference with types and defaults |
-| [[Configuration Examples]] | 8+ real-world TOML configuration scenarios |
+| [[Configuration Examples]] | 10 real-world TOML configuration scenarios |
 | [[Search Modes]] | Deep dive into `sequential`, `concurrent`, `latest_modified` |
 | [[Routing]] | URL prefix matching, path stripping, segment boundaries |
 | [[Deployment]] | Docker, Docker Compose, Nginx, systemd |

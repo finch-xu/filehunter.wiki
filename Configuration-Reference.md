@@ -7,6 +7,8 @@
 FileHunter uses a single TOML configuration file (typically `config.toml`) to define server behavior, URL routing, and file search paths. The configuration is divided into three sections:
 
 - **`[server]`** — Global server settings (bind address, limits, timeouts)
+- **`[server.cors]`** — Cross-Origin Resource Sharing (CORS) settings
+- **`[server.rate_limit]`** — Per-IP rate limiting settings
 - **`[[locations]]`** — URL prefix routing rules and search modes
 - **`[[locations.paths]]`** — File system roots and extension filters for each location
 
@@ -25,6 +27,45 @@ All fields in the `[server]` section are optional and have sensible defaults.
 | `http2_max_streams` | Integer | `128` | Maximum concurrent HTTP/2 streams per connection. |
 | `max_file_size` | ByteSize | `10485760` (10MB) | Global maximum file size for responses. Set to `0` for no limit. Can be overridden per-location. |
 | `stream_buffer_size` | ByteSize | `65536` (64KB) | Buffer size for streaming file responses. Must be > 0. |
+
+## 🌐 CORS Configuration (`[server.cors]`)
+
+Controls Cross-Origin Resource Sharing headers. All fields are optional and have sensible defaults. CORS is **disabled by default**.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | Boolean | `false` | Enable CORS header injection. When `false`, no CORS headers are added. |
+| `allow_origins` | Array of Strings | `["*"]` | Allowed origins. Use `["*"]` to allow any origin, or list specific origins like `["https://example.com"]`. |
+| `allow_methods` | Array of Strings | `["GET", "HEAD", "OPTIONS"]` | HTTP methods allowed in CORS requests. Use `["*"]` to allow all methods. |
+| `allow_headers` | Array of Strings | `["*"]` | Request headers allowed in CORS requests. Use `["*"]` to allow all headers. |
+| `expose_headers` | Array of Strings | `["Content-Length", "Content-Type"]` | Response headers exposed to the browser. Use `["*"]` to expose all headers. |
+| `max_age` | Integer | `86400` | How long (in seconds) browsers should cache preflight responses. |
+| `allow_credentials` | Boolean | `false` | Whether to include `Access-Control-Allow-Credentials: true`. **Cannot** be used with `allow_origins = ["*"]`. |
+
+**Validation rules:**
+
+- `allow_credentials = true` with `allow_origins = ["*"]` is rejected at startup (per the CORS specification, credentials require explicit origins).
+
+## ⚡ Rate Limit Configuration (`[server.rate_limit]`)
+
+Controls per-IP rate limiting using the GCRA (Generic Cell Rate Algorithm). All fields are optional and have sensible defaults. Rate limiting is **disabled by default**.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | Boolean | `false` | Enable per-IP rate limiting. When `false`, all requests are allowed without throttling. |
+| `requests_per_second` | Integer | `10` | Sustained request rate allowed per IP address. Must be > 0 when enabled. |
+| `burst_size` | Integer | `30` | Maximum burst of requests allowed above the sustained rate. Must be > 0 when enabled. Should be >= `requests_per_second`. |
+| `cleanup_interval` | Integer | `600` | Interval in seconds between background cleanup sweeps that remove expired rate limiter entries. |
+
+**Validation rules:**
+
+- `requests_per_second` must be > 0 when rate limiting is enabled.
+- `burst_size` must be > 0 when rate limiting is enabled.
+
+**Behavior:**
+
+- Throttled requests receive a **429 Too Many Requests** response with a `Retry-After` header.
+- Rate limiting is checked before all other request processing.
 
 ## 📍 Location Configuration (`[[locations]]`)
 
@@ -66,6 +107,8 @@ The following rules are enforced when loading the configuration:
 
 - `max_header_size` must be **>= 8KB** (8192 bytes) — this is the minimum value that hyper accepts.
 - `stream_buffer_size` must be **> 0**.
+- `allow_credentials = true` is incompatible with `allow_origins = ["*"]` in `[server.cors]`.
+- `requests_per_second` and `burst_size` must be **> 0** when `[server.rate_limit]` is enabled.
 - At least one `[[locations]]` block is required.
 - Each location must have at least one `[[locations.paths]]` entry.
 - `prefix` cannot contain **null bytes** or **`..`** path traversal sequences.
@@ -87,6 +130,23 @@ max_body_size = "1MB"             # Max request body size
 http2_max_streams = 128           # Max concurrent HTTP/2 streams
 max_file_size = "10MB"            # Global max file size (0 = no limit)
 stream_buffer_size = "64KB"       # Streaming response buffer size (must be > 0)
+
+# CORS — allow specific origins with credentials
+[server.cors]
+enabled = true
+allow_origins = ["https://example.com", "https://app.example.com"]
+allow_methods = ["GET", "HEAD", "OPTIONS"]
+allow_headers = ["*"]
+expose_headers = ["Content-Length", "Content-Type"]
+max_age = 86400
+allow_credentials = true
+
+# Per-IP rate limiting
+[server.rate_limit]
+enabled = true
+requests_per_second = 10
+burst_size = 30
+cleanup_interval = 600
 
 # Static image files — sequential search across two directories
 [[locations]]

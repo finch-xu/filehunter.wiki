@@ -125,6 +125,34 @@ This is achieved by verifying that the character immediately following the prefi
 
 Only `GET` and `HEAD` HTTP methods are allowed. All other methods receive a **405 Method Not Allowed** response. This minimizes the attack surface by preventing write operations.
 
+## 🚦 Per-IP Rate Limiting
+
+FileHunter includes an optional GCRA-based per-IP rate limiter powered by the `governor` crate. When enabled, each client IP address is independently tracked and throttled.
+
+**How it works:**
+
+1. Each incoming request is keyed by the client's IP address
+2. The rate limiter uses the Generic Cell Rate Algorithm (GCRA) to decide whether to allow or reject the request
+3. If the request exceeds the configured rate, a **429 Too Many Requests** response is returned with a `Retry-After` header indicating how many seconds the client should wait
+4. A background cleanup task periodically removes expired entries from the rate limiter's internal state to prevent memory growth
+
+**Configuration:**
+
+```toml
+[server.rate_limit]
+enabled = true
+requests_per_second = 10         # sustained request rate per IP
+burst_size = 30                  # allow short bursts above the base rate
+cleanup_interval = 600           # seconds between cleanup sweeps
+```
+
+**Key points:**
+
+- Rate limiting is **disabled by default** and must be explicitly enabled with `enabled = true`.
+- The `burst_size` determines how many requests can be sent in a short burst before throttling kicks in. It should be >= `requests_per_second`.
+- The `Retry-After` header value is always at least 1 second.
+- Rate limiting is checked **before** any other request processing (method checks, content-length, file search), minimizing resource consumption for throttled requests.
+
 ## ✅ Config Validation
 
 The configuration file is validated at startup with the following checks:

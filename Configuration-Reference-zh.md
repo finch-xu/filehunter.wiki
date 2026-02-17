@@ -7,6 +7,8 @@
 FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义服务器行为、URL 路由和文件搜索路径。配置分为三个部分：
 
 - **`[server]`** — 全局服务器设置（绑定地址、限制、超时）
+- **`[server.cors]`** — 跨域资源共享（CORS）设置
+- **`[server.rate_limit]`** — 按 IP 速率限制设置
 - **`[[locations]]`** — URL 前缀路由规则和搜索模式
 - **`[[locations.paths]]`** — 每个位置的文件系统根目录和扩展名过滤器
 
@@ -25,6 +27,45 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 | `http2_max_streams` | 整数 | `128` | 每个连接的最大并发 HTTP/2 流数量。 |
 | `max_file_size` | ByteSize | `10485760`（10MB） | 全局响应文件大小上限。设为 `0` 表示无限制。可在每个位置单独覆盖。 |
 | `stream_buffer_size` | ByteSize | `65536`（64KB） | 文件流式传输的缓冲区大小。必须 > 0。 |
+
+## 🌐 CORS 配置（`[server.cors]`）
+
+控制跨域资源共享响应头。所有字段均为可选，且具有合理的默认值。CORS **默认禁用**。
+
+| 字段 | 类型 | 默认值 | 描述 |
+|---|---|---|---|
+| `enabled` | 布尔值 | `false` | 启用 CORS 头注入。为 `false` 时不添加任何 CORS 头。 |
+| `allow_origins` | 字符串数组 | `["*"]` | 允许的来源。使用 `["*"]` 允许任意来源，或列出具体来源如 `["https://example.com"]`。 |
+| `allow_methods` | 字符串数组 | `["GET", "HEAD", "OPTIONS"]` | CORS 请求中允许的 HTTP 方法。使用 `["*"]` 允许所有方法。 |
+| `allow_headers` | 字符串数组 | `["*"]` | CORS 请求中允许的请求头。使用 `["*"]` 允许所有请求头。 |
+| `expose_headers` | 字符串数组 | `["Content-Length", "Content-Type"]` | 暴露给浏览器的响应头。使用 `["*"]` 暴露所有响应头。 |
+| `max_age` | 整数 | `86400` | 浏览器缓存预检响应的时长（秒）。 |
+| `allow_credentials` | 布尔值 | `false` | 是否包含 `Access-Control-Allow-Credentials: true`。**不能**与 `allow_origins = ["*"]` 同时使用。 |
+
+**验证规则：**
+
+- `allow_credentials = true` 与 `allow_origins = ["*"]` 同时使用会在启动时被拒绝（根据 CORS 规范，凭证需要显式指定来源）。
+
+## ⚡ 速率限制配置（`[server.rate_limit]`）
+
+使用 GCRA（通用信元速率算法）控制按 IP 的速率限制。所有字段均为可选，且具有合理的默认值。速率限制**默认禁用**。
+
+| 字段 | 类型 | 默认值 | 描述 |
+|---|---|---|---|
+| `enabled` | 布尔值 | `false` | 启用按 IP 速率限制。为 `false` 时所有请求均不受限制。 |
+| `requests_per_second` | 整数 | `10` | 每个 IP 地址允许的持续请求速率。启用时必须 > 0。 |
+| `burst_size` | 整数 | `30` | 允许超出持续速率的最大突发请求数。启用时必须 > 0。建议 >= `requests_per_second`。 |
+| `cleanup_interval` | 整数 | `600` | 后台清理任务移除过期速率限制条目的间隔（秒）。 |
+
+**验证规则：**
+
+- 启用速率限制时，`requests_per_second` 必须 > 0。
+- 启用速率限制时，`burst_size` 必须 > 0。
+
+**行为：**
+
+- 被限流的请求会收到 **429 Too Many Requests** 响应，附带 `Retry-After` 头。
+- 速率限制在所有其他请求处理之前检查。
 
 ## 📍 位置配置（`[[locations]]`）
 
@@ -66,6 +107,8 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 
 - `max_header_size` 必须 **>= 8KB**（8192 字节）— 这是 hyper 接受的最小值。
 - `stream_buffer_size` 必须 **> 0**。
+- `[server.cors]` 中 `allow_credentials = true` 与 `allow_origins = ["*"]` 不兼容。
+- 启用 `[server.rate_limit]` 时，`requests_per_second` 和 `burst_size` 必须 **> 0**。
 - 至少需要一个 `[[locations]]` 块。
 - 每个位置必须至少有一个 `[[locations.paths]]` 条目。
 - `prefix` 不能包含**空字节**或 **`..`** 路径遍历序列。
@@ -87,6 +130,23 @@ max_body_size = "1MB"             # 最大请求体大小
 http2_max_streams = 128           # 最大并发 HTTP/2 流数量
 max_file_size = "10MB"            # 全局最大文件大小（0 = 无限制）
 stream_buffer_size = "64KB"       # 流式传输缓冲区大小（必须 > 0）
+
+# CORS — 允许特定来源并携带凭证
+[server.cors]
+enabled = true
+allow_origins = ["https://example.com", "https://app.example.com"]
+allow_methods = ["GET", "HEAD", "OPTIONS"]
+allow_headers = ["*"]
+expose_headers = ["Content-Length", "Content-Type"]
+max_age = 86400
+allow_credentials = true
+
+# 按 IP 速率限制
+[server.rate_limit]
+enabled = true
+requests_per_second = 10
+burst_size = 30
+cleanup_interval = 600
 
 # 静态图片文件 — 在两个目录中顺序搜索
 [[locations]]

@@ -2,7 +2,7 @@
 
 > Real-world configuration examples for common deployment scenarios.
 
-This page provides complete, copy-paste-ready configuration examples for FileHunter. Each example targets a specific deployment scenario with a full TOML configuration and an explanation of the key design decisions. For a complete reference of all fields and their defaults, see the [Home](Home) page.
+This page provides complete, copy-paste-ready configuration examples for FileHunter. Each example targets a specific deployment scenario with a full TOML configuration and an explanation of the key design decisions. For a complete reference of all fields and their defaults, see the [[Configuration Reference]].
 
 ---
 
@@ -230,7 +230,72 @@ root = "/data/raw-assets"
 
 ---
 
-## 7. 🏭 Production-Ready Full Configuration
+## 7. 🌐 CORS for Frontend Applications
+
+Enable CORS to allow a frontend application on a different domain to fetch files directly from FileHunter. This example restricts access to two specific origins and enables credentials for authenticated requests.
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.cors]
+enabled = true
+allow_origins = ["https://app.example.com", "https://admin.example.com"]
+allow_methods = ["GET", "HEAD", "OPTIONS"]
+allow_headers = ["Authorization", "Content-Type"]
+expose_headers = ["Content-Length", "Content-Type"]
+max_age = 3600                   # cache preflight for 1 hour
+allow_credentials = true         # allow cookies / Authorization headers
+
+[[locations]]
+prefix = "/"
+
+[[locations.paths]]
+root = "/data/files"
+```
+
+**Key points:**
+
+- `enabled = true` activates CORS header injection on all responses. Without this, no CORS headers are added regardless of other settings.
+- Listing specific origins instead of `"*"` is required when `allow_credentials = true` (per the CORS specification).
+- `allow_headers` can be set to `["*"]` to accept any request header, or restricted to specific headers like `["Authorization"]` for tighter control.
+- `max_age = 3600` tells browsers to cache the preflight response for 1 hour, reducing the number of OPTIONS requests.
+- Preflight (OPTIONS) requests are handled automatically by the CORS layer.
+
+---
+
+## 8. 🚦 Rate Limiting for Public APIs
+
+Protect a public-facing FileHunter instance from abuse by limiting each client IP to a sustained rate of 20 requests per second with a burst allowance of 50.
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.rate_limit]
+enabled = true
+requests_per_second = 20         # sustained rate per IP
+burst_size = 50                  # allow short bursts
+cleanup_interval = 300           # clean up expired entries every 5 minutes
+
+[[locations]]
+prefix = "/"
+
+[[locations.paths]]
+root = "/data/public"
+```
+
+**Key points:**
+
+- `enabled = true` activates per-IP rate limiting. Without this, all requests are allowed without throttling.
+- `requests_per_second` sets the long-term sustained rate. `burst_size` allows temporary spikes above this rate (e.g., a browser opening multiple image requests simultaneously).
+- When a client exceeds the limit, they receive a `429 Too Many Requests` response with a `Retry-After` header indicating how long to wait.
+- `cleanup_interval` controls how often the background task removes expired entries. Lower values free memory faster but consume slightly more CPU.
+- Rate limiting is checked before all other request processing (method checks, file search), so throttled requests have minimal server impact.
+
+---
+
+## 9. 🏭 Production-Ready Full Configuration
 
 A comprehensive configuration with every field explicitly set and annotated. Suitable as a starting template for production deployments.
 
@@ -245,6 +310,20 @@ max_body_size = "1MB"             # Content-Length limit (413 if exceeded)
 http2_max_streams = 256           # HTTP/2 concurrent streams per connection
 max_file_size = "50MB"            # global file size limit (0 = unlimited)
 stream_buffer_size = "128KB"      # response streaming chunk size
+
+# CORS — allow CDN consumers
+[server.cors]
+enabled = true
+allow_origins = ["*"]             # public CDN, allow any origin
+allow_methods = ["GET", "HEAD"]
+max_age = 86400
+
+# Rate limiting — protect against abuse
+[server.rate_limit]
+enabled = true
+requests_per_second = 50
+burst_size = 100
+cleanup_interval = 300
 
 # High-priority image serving
 [[locations]]
@@ -307,7 +386,7 @@ root = "/data/general"
 
 ---
 
-## 8. 🐳 Docker Deployment
+## 10. 🐳 Docker Deployment
 
 A complete Docker deployment with a TOML configuration and matching `docker-compose.yml`. Container paths in the TOML must match the volume mount targets.
 
