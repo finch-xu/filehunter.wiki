@@ -325,6 +325,12 @@ requests_per_second = 50
 burst_size = 100
 cleanup_interval = 300
 
+# 压缩 — 为公网客户端压缩文本类内容
+[server.compression]
+enabled = true
+algorithms = ["gzip", "br"]
+min_size = "1KB"
+
 # 高优先级图片服务
 [[locations]]
 prefix = "/cdn/images"
@@ -447,3 +453,34 @@ services:
 - 所有卷均使用 `:ro`（只读），因为 FileHunter 只读取文件，从不写入。
 - `restart: unless-stopped` 确保服务在崩溃或主机重启后自动恢复。
 - 若使用预构建镜像，将 `build` 部分替换为 `image: your-registry/filehunter:tag` 即可。
+
+---
+
+## 11. 📦 公网部署响应压缩
+
+为独立公网部署启用响应压缩，适用于 FileHunter 直接向互联网客户端提供文本类文件（日志、CSV、JSON、XML）且无反向代理的场景。
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.compression]
+enabled = true
+algorithms = ["gzip", "br", "zstd"]  # 广泛的算法支持
+min_size = "1KB"                      # 跳过小文件
+
+[[locations]]
+prefix = "/data"
+mode = "sequential"
+
+[[locations.paths]]
+root = "/data/exports"
+extensions = ["csv", "json", "xml", "txt", "log"]
+```
+
+**要点说明：**
+
+- 压缩**默认禁用** — 必须显式设置 `enabled = true` 才能启用。
+- 最适合直接向公网客户端提供文本类内容的场景。图片、视频和归档文件已经过压缩，会被自动跳过。
+- `min_size = "1KB"` 避免了压缩极小文件时压缩收益可忽略不计的额外开销。
+- 如果 FileHunter 部署在已处理压缩的反向代理（Nginx、Caddy 等）后面，建议保持压缩**禁用**，以避免双重编码和不必要的 CPU 消耗。

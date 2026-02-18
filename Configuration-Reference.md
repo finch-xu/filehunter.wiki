@@ -9,6 +9,7 @@ FileHunter uses a single TOML configuration file (typically `config.toml`) to de
 - **`[server]`** — Global server settings (bind address, limits, timeouts)
 - **`[server.cors]`** — Cross-Origin Resource Sharing (CORS) settings
 - **`[server.rate_limit]`** — Per-IP rate limiting settings
+- **`[server.compression]`** — Response compression settings
 - **`[[locations]]`** — URL prefix routing rules and search modes
 - **`[[locations.paths]]`** — File system roots and extension filters for each location
 
@@ -67,6 +68,27 @@ Controls per-IP rate limiting using the GCRA (Generic Cell Rate Algorithm). All 
 - Throttled requests receive a **429 Too Many Requests** response with a `Retry-After` header.
 - Rate limiting is checked before all other request processing.
 
+## 📦 Compression Configuration (`[server.compression]`)
+
+Controls optional response compression. All fields are optional and have sensible defaults. Compression is **disabled by default**.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | Boolean | `false` | Enable response compression. When `false`, responses are never compressed. |
+| `algorithms` | Array of Strings | `["gzip", "br"]` | Compression algorithms to offer. Valid values: `"gzip"`, `"deflate"`, `"br"` (Brotli), `"zstd"`. |
+| `min_size` | ByteSize | `1024` (1KB) | Minimum response body size before compression is applied. Files smaller than this threshold are sent uncompressed. |
+
+**Validation rules:**
+
+- `algorithms` must only contain valid values: `gzip`, `deflate`, `br`, `zstd`. Unknown algorithms are rejected at startup.
+- `algorithms` must not be empty when compression is enabled.
+
+**Behavior:**
+
+- The server reads the client's `Accept-Encoding` header and selects the best matching algorithm from the configured list.
+- Already-compressed formats (images, videos, archives) are automatically skipped based on their MIME type.
+- When compression is applied, the `Content-Length` header is removed and the response uses chunked transfer encoding instead.
+
 ## 📍 Location Configuration (`[[locations]]`)
 
 Each `[[locations]]` block defines a URL prefix and how files are searched under that prefix. The server uses longest-prefix matching — more specific prefixes take priority over shorter ones.
@@ -109,6 +131,8 @@ The following rules are enforced when loading the configuration:
 - `stream_buffer_size` must be **> 0**.
 - `allow_credentials = true` is incompatible with `allow_origins = ["*"]` in `[server.cors]`.
 - `requests_per_second` and `burst_size` must be **> 0** when `[server.rate_limit]` is enabled.
+- `algorithms` must only contain valid values (`gzip`, `deflate`, `br`, `zstd`) in `[server.compression]`.
+- `algorithms` must not be **empty** when `[server.compression]` is enabled.
 - At least one `[[locations]]` block is required.
 - Each location must have at least one `[[locations.paths]]` entry.
 - `prefix` cannot contain **null bytes** or **`..`** path traversal sequences.
@@ -147,6 +171,12 @@ enabled = true
 requests_per_second = 10
 burst_size = 30
 cleanup_interval = 600
+
+# Response compression — compress text-based responses
+[server.compression]
+enabled = true
+algorithms = ["gzip", "br"]      # gzip for compatibility, Brotli for efficiency
+min_size = "1KB"                  # skip compression for small files
 
 # Static image files — sequential search across two directories
 [[locations]]

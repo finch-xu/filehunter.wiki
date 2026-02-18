@@ -325,6 +325,12 @@ requests_per_second = 50
 burst_size = 100
 cleanup_interval = 300
 
+# Compression — compress text-based content for public clients
+[server.compression]
+enabled = true
+algorithms = ["gzip", "br"]
+min_size = "1KB"
+
 # High-priority image serving
 [[locations]]
 prefix = "/cdn/images"
@@ -447,3 +453,34 @@ services:
 - All volumes use `:ro` (read-only) since FileHunter only reads files, never writes.
 - `restart: unless-stopped` ensures the service recovers from crashes or host reboots.
 - To use a pre-built image, replace the `build` section with just `image: your-registry/filehunter:tag`.
+
+---
+
+## 11. 📦 Response Compression for Public Deployment
+
+Enable response compression for a standalone public-facing deployment where FileHunter serves text-based files (logs, CSVs, JSON, XML) directly to clients over the internet without a reverse proxy.
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.compression]
+enabled = true
+algorithms = ["gzip", "br", "zstd"]  # broad algorithm support
+min_size = "1KB"                      # skip tiny files
+
+[[locations]]
+prefix = "/data"
+mode = "sequential"
+
+[[locations.paths]]
+root = "/data/exports"
+extensions = ["csv", "json", "xml", "txt", "log"]
+```
+
+**Key points:**
+
+- Compression is **disabled by default** — you must explicitly set `enabled = true` to activate it.
+- Best suited for text-based content served directly to public clients. Images, videos, and archives are already compressed and will be automatically skipped.
+- `min_size = "1KB"` avoids the overhead of compressing very small files where the savings are negligible.
+- If FileHunter runs behind a reverse proxy (Nginx, Caddy, etc.) that already handles compression, keep compression **disabled** to avoid double-encoding and unnecessary CPU usage.

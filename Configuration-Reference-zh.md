@@ -9,6 +9,7 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 - **`[server]`** — 全局服务器设置（绑定地址、限制、超时）
 - **`[server.cors]`** — 跨域资源共享（CORS）设置
 - **`[server.rate_limit]`** — 按 IP 速率限制设置
+- **`[server.compression]`** — 响应压缩设置
 - **`[[locations]]`** — URL 前缀路由规则和搜索模式
 - **`[[locations.paths]]`** — 每个位置的文件系统根目录和扩展名过滤器
 
@@ -67,6 +68,27 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 - 被限流的请求会收到 **429 Too Many Requests** 响应，附带 `Retry-After` 头。
 - 速率限制在所有其他请求处理之前检查。
 
+## 📦 压缩配置（`[server.compression]`）
+
+控制可选的响应压缩。所有字段均为可选，且具有合理的默认值。压缩**默认禁用**。
+
+| 字段 | 类型 | 默认值 | 描述 |
+|---|---|---|---|
+| `enabled` | 布尔值 | `false` | 启用响应压缩。为 `false` 时响应永远不会被压缩。 |
+| `algorithms` | 字符串数组 | `["gzip", "br"]` | 提供的压缩算法。有效值：`"gzip"`、`"deflate"`、`"br"`（Brotli）、`"zstd"`。 |
+| `min_size` | ByteSize | `1024`（1KB） | 应用压缩的最小响应体大小。小于此阈值的文件将不压缩直接发送。 |
+
+**验证规则：**
+
+- `algorithms` 只能包含有效值：`gzip`、`deflate`、`br`、`zstd`。未知算法会在启动时被拒绝。
+- 启用压缩时，`algorithms` 不能为空。
+
+**行为：**
+
+- 服务器读取客户端的 `Accept-Encoding` 头，从配置的算法列表中选择最佳匹配算法。
+- 已压缩的格式（图片、视频、归档文件）会根据 MIME 类型自动跳过。
+- 应用压缩时，`Content-Length` 头会被移除，响应改为使用分块传输编码。
+
 ## 📍 位置配置（`[[locations]]`）
 
 每个 `[[locations]]` 块定义一个 URL 前缀以及该前缀下文件的搜索方式。服务器使用最长前缀匹配——更具体的前缀优先于较短的前缀。
@@ -109,6 +131,8 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 - `stream_buffer_size` 必须 **> 0**。
 - `[server.cors]` 中 `allow_credentials = true` 与 `allow_origins = ["*"]` 不兼容。
 - 启用 `[server.rate_limit]` 时，`requests_per_second` 和 `burst_size` 必须 **> 0**。
+- `[server.compression]` 中 `algorithms` 只能包含有效值（`gzip`、`deflate`、`br`、`zstd`）。
+- 启用 `[server.compression]` 时，`algorithms` 不能为**空**。
 - 至少需要一个 `[[locations]]` 块。
 - 每个位置必须至少有一个 `[[locations.paths]]` 条目。
 - `prefix` 不能包含**空字节**或 **`..`** 路径遍历序列。
@@ -147,6 +171,12 @@ enabled = true
 requests_per_second = 10
 burst_size = 30
 cleanup_interval = 600
+
+# 响应压缩 — 压缩文本类响应
+[server.compression]
+enabled = true
+algorithms = ["gzip", "br"]      # gzip 兼容性好，Brotli 压缩率高
+min_size = "1KB"                  # 跳过小文件压缩
 
 # 静态图片文件 — 在两个目录中顺序搜索
 [[locations]]
