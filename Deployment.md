@@ -40,6 +40,9 @@ Run a container with volume mounts for your file directories:
 docker run -d \
   --name filehunter \
   -p 8080:8080 \
+  --read-only \
+  --security-opt no-new-privileges:true \
+  --cap-drop ALL \
   -v ./config.toml:/etc/filehunter/config.toml:ro \
   -v /data/images:/data/images:ro \
   -v /data/documents:/data/documents:ro \
@@ -63,6 +66,11 @@ services:
       - /data/documents:/data/documents:ro
       - /data/videos:/data/videos:ro
       - /data/general:/data/general:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
 ```
 
@@ -73,6 +81,8 @@ docker compose up -d
 ```
 
 Each volume mount maps a host directory to a container path in read-only mode (`:ro`). The `config.toml` is also mounted read-only. Add or remove volume entries to match the `root` paths defined in your configuration file.
+
+The Docker image runs as a non-root `filehunter` user by default. The security flags above provide additional hardening: `--read-only` makes the container root filesystem immutable, `--cap-drop ALL` removes all Linux capabilities, and `--security-opt no-new-privileges:true` prevents privilege escalation via setuid/setgid binaries.
 
 ## ⚙️ CLI Options
 

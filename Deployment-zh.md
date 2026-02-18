@@ -40,6 +40,9 @@ docker build -t filehunter .
 docker run -d \
   --name filehunter \
   -p 8080:8080 \
+  --read-only \
+  --security-opt no-new-privileges:true \
+  --cap-drop ALL \
   -v ./config.toml:/etc/filehunter/config.toml:ro \
   -v /data/images:/data/images:ro \
   -v /data/documents:/data/documents:ro \
@@ -63,6 +66,11 @@ services:
       - /data/documents:/data/documents:ro
       - /data/videos:/data/videos:ro
       - /data/general:/data/general:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
 ```
 
@@ -73,6 +81,8 @@ docker compose up -d
 ```
 
 每个卷挂载将宿主机目录以只读模式（`:ro`）映射到容器路径。`config.toml` 同样以只读方式挂载。请根据配置文件中定义的 `root` 路径添加或移除相应的卷挂载条目。
+
+Docker 镜像默认以非 root 的 `filehunter` 用户运行。上述安全标志提供了额外加固：`--read-only` 使容器根文件系统不可写，`--cap-drop ALL` 移除所有 Linux capabilities，`--security-opt no-new-privileges:true` 禁止通过 setuid/setgid 二进制文件提权。
 
 ## ⚙️ 命令行选项
 
