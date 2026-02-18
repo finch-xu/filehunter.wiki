@@ -52,6 +52,7 @@ root = "/data/files"
 
 | 页面 | 说明 |
 |------|------|
+| [[架构概览|Architecture-zh]] | 层叠式架构图与设计决策 |
 | [[配置参考|Configuration-Reference-zh]] | 完整的配置字段参考，包含类型和默认值 |
 | [[配置示例|Configuration-Examples-zh]] | 11 个真实场景的 TOML 配置示例 |
 | [[搜索模式|Search-Modes-zh]] | 深入了解 `sequential`、`concurrent`、`latest_modified` |

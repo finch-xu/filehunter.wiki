@@ -52,6 +52,7 @@ root = "/data/files"
 
 | Page | Description |
 |------|-------------|
+| [[Architecture]] | Layered architecture diagram and design decisions |
 | [[Configuration Reference]] | Complete field reference with types and defaults |
 | [[Configuration Examples]] | 11 real-world TOML configuration scenarios |
 | [[Search Modes]] | Deep dive into `sequential`, `concurrent`, `latest_modified` |
