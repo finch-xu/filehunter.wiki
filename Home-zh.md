@@ -59,3 +59,4 @@ root = "/data/files"
 | [[路由机制|Routing-zh]] | URL 前缀匹配、路径剥离、段边界匹配 |
 | [[部署指南|Deployment-zh]] | Docker、Docker Compose、Nginx、systemd |
 | [[安全特性|Security-zh]] | 路径穿越防护、dotfile 屏蔽、大小限制 |
+| [[测试|Testing-zh]] | 测试套件概览：56 个单元测试 + 集成测试 |

@@ -59,3 +59,4 @@ root = "/data/files"
 | [[Routing]] | URL prefix matching, path stripping, segment boundaries |
 | [[Deployment]] | Docker, Docker Compose, Nginx, systemd |
 | [[Security]] | Path traversal protection, dotfile blocking, size limits |
+| [[Testing]] | Test suite overview: 56 unit + integration tests |

@@ -9,6 +9,7 @@
 - [[Routing]]
 - [[Deployment]]
 - [[Security]]
+- [[Testing]]
 
 ---
 
@@ -21,3 +22,4 @@
 - [[路由机制|Routing-zh]]
 - [[部署指南|Deployment-zh]]
 - [[安全特性|Security-zh]]
+- [[测试|Testing-zh]]
