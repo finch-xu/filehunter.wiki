@@ -10,6 +10,7 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 - **`[server.cors]`** — 跨域资源共享（CORS）设置
 - **`[server.rate_limit]`** — 按 IP 速率限制设置
 - **`[server.compression]`** — 响应压缩设置
+- **`[server.basic_auth]`** — HTTP 基本认证设置
 - **`[[locations]]`** — URL 前缀路由规则和搜索模式
 - **`[[locations.paths]]`** — 每个位置的文件系统根目录和扩展名过滤器
 
@@ -89,6 +90,29 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 - 已压缩的格式（图片、视频、归档文件）会根据 MIME 类型自动跳过。
 - 应用压缩时，`Content-Length` 头会被移除，响应改为使用分块传输编码。
 
+## 🔐 基本认证配置（`[server.basic_auth]`）
+
+控制可选的全局 HTTP 基本认证。所有字段均为可选，且具有合理的默认值。基本认证**默认禁用**。
+
+| 字段 | 类型 | 默认值 | 描述 |
+|---|---|---|---|
+| `enabled` | 布尔值 | `false` | 启用 HTTP 基本认证。为 `false` 时所有请求均无需凭证。 |
+| `username` | 字符串 | `""` | 认证所需的用户名。启用时必须非空。 |
+| `password` | 字符串 | `""` | 认证所需的密码。启用时必须非空。 |
+| `realm` | 字符串 | `"filehunter"` | 在 `WWW-Authenticate` 头中发送的认证领域名称。 |
+
+**验证规则：**
+
+- 启用基本认证时，`username` 不能为空。
+- 启用基本认证时，`password` 不能为空。
+
+**行为：**
+
+- 未认证的请求会收到 **401 Unauthorized** 响应，附带 `WWW-Authenticate: Basic realm="<realm>"` 头。
+- 健康检查端点（`/health`、`/ready`）**免于认证**。
+- 密码比较使用常量时间 XOR-fold 防止时序攻击。
+- 认证在健康端点之后、速率限制之前检查。
+
 ## 📍 位置配置（`[[locations]]`）
 
 每个 `[[locations]]` 块定义一个 URL 前缀以及该前缀下文件的搜索方式。服务器使用最长前缀匹配——更具体的前缀优先于较短的前缀。
@@ -133,6 +157,7 @@ FileHunter 使用单个 TOML 配置文件（通常为 `config.toml`）来定义�
 - 启用 `[server.rate_limit]` 时，`requests_per_second` 和 `burst_size` 必须 **> 0**。
 - `[server.compression]` 中 `algorithms` 只能包含有效值（`gzip`、`deflate`、`br`、`zstd`）。
 - 启用 `[server.compression]` 时，`algorithms` 不能为**空**。
+- 启用 `[server.basic_auth]` 时，`username` 和 `password` 不能为**空**。
 - 至少需要一个 `[[locations]]` 块。
 - 每个位置必须至少有一个 `[[locations.paths]]` 条目。
 - `prefix` 不能包含**空字节**或 **`..`** 路径遍历序列。
@@ -177,6 +202,13 @@ cleanup_interval = 600
 enabled = true
 algorithms = ["gzip", "br"]      # gzip 兼容性好，Brotli 压缩率高
 min_size = "1KB"                  # 跳过小文件压缩
+
+# 基本认证 — 使用用户名/密码保护
+[server.basic_auth]
+enabled = true
+username = "admin"
+password = "s3cr3t"
+realm = "filehunter"              # 浏览器登录对话框中显示
 
 # 静态图片文件 — 在两个目录中顺序搜索
 [[locations]]

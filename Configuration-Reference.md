@@ -10,6 +10,7 @@ FileHunter uses a single TOML configuration file (typically `config.toml`) to de
 - **`[server.cors]`** — Cross-Origin Resource Sharing (CORS) settings
 - **`[server.rate_limit]`** — Per-IP rate limiting settings
 - **`[server.compression]`** — Response compression settings
+- **`[server.basic_auth]`** — HTTP Basic Authentication settings
 - **`[[locations]]`** — URL prefix routing rules and search modes
 - **`[[locations.paths]]`** — File system roots and extension filters for each location
 
@@ -89,6 +90,29 @@ Controls optional response compression. All fields are optional and have sensibl
 - Already-compressed formats (images, videos, archives) are automatically skipped based on their MIME type.
 - When compression is applied, the `Content-Length` header is removed and the response uses chunked transfer encoding instead.
 
+## 🔐 Basic Auth Configuration (`[server.basic_auth]`)
+
+Controls optional global HTTP Basic Authentication. All fields are optional and have sensible defaults. Basic Auth is **disabled by default**.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `enabled` | Boolean | `false` | Enable HTTP Basic Authentication. When `false`, all requests are allowed without credentials. |
+| `username` | String | `""` | Required username for authentication. Must be non-empty when enabled. |
+| `password` | String | `""` | Required password for authentication. Must be non-empty when enabled. |
+| `realm` | String | `"filehunter"` | The authentication realm sent in the `WWW-Authenticate` header. |
+
+**Validation rules:**
+
+- `username` must not be empty when Basic Auth is enabled.
+- `password` must not be empty when Basic Auth is enabled.
+
+**Behavior:**
+
+- Unauthenticated requests receive a **401 Unauthorized** response with `WWW-Authenticate: Basic realm="<realm>"`.
+- Health check endpoints (`/health`, `/ready`) are **exempt** from authentication.
+- Password comparison uses constant-time XOR-fold to prevent timing attacks.
+- Authentication is checked after health endpoints but before rate limiting.
+
 ## 📍 Location Configuration (`[[locations]]`)
 
 Each `[[locations]]` block defines a URL prefix and how files are searched under that prefix. The server uses longest-prefix matching — more specific prefixes take priority over shorter ones.
@@ -133,6 +157,7 @@ The following rules are enforced when loading the configuration:
 - `requests_per_second` and `burst_size` must be **> 0** when `[server.rate_limit]` is enabled.
 - `algorithms` must only contain valid values (`gzip`, `deflate`, `br`, `zstd`) in `[server.compression]`.
 - `algorithms` must not be **empty** when `[server.compression]` is enabled.
+- `username` and `password` must not be **empty** when `[server.basic_auth]` is enabled.
 - At least one `[[locations]]` block is required.
 - Each location must have at least one `[[locations.paths]]` entry.
 - `prefix` cannot contain **null bytes** or **`..`** path traversal sequences.
@@ -177,6 +202,13 @@ cleanup_interval = 600
 enabled = true
 algorithms = ["gzip", "br"]      # gzip for compatibility, Brotli for efficiency
 min_size = "1KB"                  # skip compression for small files
+
+# Basic Authentication — protect with username/password
+[server.basic_auth]
+enabled = true
+username = "admin"
+password = "s3cr3t"
+realm = "filehunter"              # shown in browser login dialog
 
 # Static image files — sequential search across two directories
 [[locations]]

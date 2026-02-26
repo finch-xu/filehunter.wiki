@@ -484,3 +484,36 @@ extensions = ["csv", "json", "xml", "txt", "log"]
 - 最适合直接向公网客户端提供文本类内容的场景。图片、视频和归档文件已经过压缩，会被自动跳过。
 - `min_size = "1KB"` 避免了压缩极小文件时压缩收益可忽略不计的额外开销。
 - 如果 FileHunter 部署在已处理压缩的反向代理（Nginx、Caddy 等）后面，建议保持压缩**禁用**，以避免双重编码和不必要的 CPU 消耗。
+
+---
+
+## 12. 🔐 内部服务基本认证
+
+使用 HTTP 基本认证保护内部文件服务器。健康检查端点保持无需凭证即可访问，以便 Kubernetes 等编排工具正常使用。
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.basic_auth]
+enabled = true
+username = "admin"
+password = "s3cr3t"
+realm = "internal-files"         # 浏览器登录对话框中显示
+
+[[locations]]
+prefix = "/"
+
+[[locations.paths]]
+root = "/data/internal"
+```
+
+**要点说明：**
+
+- 基本认证**默认禁用** — 必须显式设置 `enabled = true` 才能启用。
+- 健康检查端点（`/health` 和 `/ready`）**免于认证**，确保 Kubernetes 探针和负载均衡器健康检查可以正常工作。
+- 密码比较使用**常量时间 XOR-fold**，防止时序侧信道攻击。
+- `realm` 字段控制浏览器登录对话框中显示的文本。如果省略，默认为 `"filehunter"`。
+- 启用时，`username` 和 `password` 都必须非空——在启动时验证。
+- 认证在速率限制**之前**检查，因此未认证的请求不会消耗限流配额。
+- 生产环境中，建议将基本认证与 TLS 结合使用（例如通过反向代理），以保护传输中的凭证。

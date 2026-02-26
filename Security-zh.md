@@ -125,6 +125,35 @@ max_file_size = "500MB"
 
 仅允许 `GET` 和 `HEAD` HTTP 方法。所有其他方法会收到 **405 Method Not Allowed** 响应。通过阻止写操作，最大程度地减少攻击面。
 
+## 🔐 基本认证（Basic Auth）
+
+FileHunter 内置可选的全局 HTTP 基本认证机制。启用后，所有请求（健康检查端点除外）都必须包含有效的凭证。
+
+**工作原理：**
+
+1. 服务器从传入请求中读取 `Authorization: Basic <base64>` 头
+2. Base64 编码的值被解码，并在第一个冒号处分割为 `username:password`（根据 RFC 7617，密码可以包含冒号）
+3. 使用**常量时间比较**（XOR-fold）验证凭证，以防止时序攻击
+4. 如果认证失败，返回 **401 Unauthorized** 响应，并附带 `WWW-Authenticate: Basic realm="<realm>"` 头
+
+**配置方式：**
+
+```toml
+[server.basic_auth]
+enabled = true
+username = "admin"
+password = "s3cr3t"
+realm = "filehunter"             # 可选，默认为 "filehunter"
+```
+
+**要点说明：**
+
+- 基本认证**默认禁用**，需通过 `enabled = true` 显式启用。
+- 健康检查端点（`/health`、`/ready`）**免于认证**，确保 Kubernetes 探针和负载均衡器健康检查无需凭证即可正常工作。
+- 认证检查在健康端点**之后**、速率限制**之前**执行，因此未认证的请求不会消耗限流配额。
+- 密码比较使用常量时间 XOR-fold 防止时序侧信道攻击——无论不匹配发生在哪个位置，比较始终会处理所有字节。
+- 启用基本认证时，`username` 和 `password` 都必须非空（在启动时验证）。
+
 ## 🚦 按 IP 速率限制
 
 FileHunter 内置了可选的基于 GCRA 的按 IP 速率限制器，由 `governor` crate 驱动。启用后，每个客户端 IP 地址会被独立跟踪和限流。

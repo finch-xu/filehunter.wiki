@@ -16,6 +16,7 @@
 - **安全加固** — 路径穿越防护、dotfile 屏蔽、空字节拒绝、符号链接逃逸防护
 - **CORS 支持** — 可配置的跨域资源共享，支持细粒度的来源、方法和请求头控制
 - **按 IP 速率限制** — 基于 GCRA 的速率限制器，支持突发配额和自动清理
+- **Basic 认证** — 可选的全局 HTTP 基本认证，常量时间密码比较；健康检查端点免认证
 - **响应压缩** — 可选的 gzip、deflate、Brotli、zstd 压缩，支持算法选择和最小压缩阈值配置
 - **人性化 TOML 配置** — 支持 `"10MB"` 等可读格式，直观的 `[[locations]]` 数组语法
 - **极小体积** — 开启 LTO + strip 后仅约 3 MB
@@ -59,4 +60,4 @@ root = "/data/files"
 | [[路由机制|Routing-zh]] | URL 前缀匹配、路径剥离、段边界匹配 |
 | [[部署指南|Deployment-zh]] | Docker、Docker Compose、Nginx、systemd |
 | [[安全特性|Security-zh]] | 路径穿越防护、dotfile 屏蔽、大小限制 |
-| [[测试|Testing-zh]] | 测试套件概览：56 个单元测试 + 集成测试 |
+| [[测试|Testing-zh]] | 测试套件概览：73 个单元测试 + 33 个集成测试 |

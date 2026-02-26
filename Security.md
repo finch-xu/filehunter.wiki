@@ -125,6 +125,35 @@ This is achieved by verifying that the character immediately following the prefi
 
 Only `GET` and `HEAD` HTTP methods are allowed. All other methods receive a **405 Method Not Allowed** response. This minimizes the attack surface by preventing write operations.
 
+## 🔐 Basic Authentication
+
+FileHunter includes an optional global HTTP Basic Authentication mechanism. When enabled, all requests (except health check endpoints) must include valid credentials.
+
+**How it works:**
+
+1. The server reads the `Authorization: Basic <base64>` header from incoming requests
+2. The Base64-encoded value is decoded and split into `username:password` at the first colon (per RFC 7617, passwords may contain colons)
+3. Credentials are verified using **constant-time comparison** (XOR-fold) to prevent timing attacks
+4. If authentication fails, a **401 Unauthorized** response is returned with a `WWW-Authenticate: Basic realm="<realm>"` header
+
+**Configuration:**
+
+```toml
+[server.basic_auth]
+enabled = true
+username = "admin"
+password = "s3cr3t"
+realm = "filehunter"             # optional, defaults to "filehunter"
+```
+
+**Key points:**
+
+- Basic Auth is **disabled by default** and must be explicitly enabled with `enabled = true`.
+- Health check endpoints (`/health`, `/ready`) are **exempt** from authentication, ensuring Kubernetes probes and load balancer health checks work without credentials.
+- The authentication check runs **after** health endpoints but **before** rate limiting, so unauthenticated requests do not consume rate limit quota.
+- Password comparison uses constant-time XOR-fold to prevent timing side-channel attacks — the comparison always processes all bytes regardless of where a mismatch occurs.
+- Both `username` and `password` must be non-empty when Basic Auth is enabled (validated at startup).
+
 ## 🚦 Per-IP Rate Limiting
 
 FileHunter includes an optional GCRA-based per-IP rate limiter powered by the `governor` crate. When enabled, each client IP address is independently tracked and throttled.

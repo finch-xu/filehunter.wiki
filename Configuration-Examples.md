@@ -484,3 +484,36 @@ extensions = ["csv", "json", "xml", "txt", "log"]
 - Best suited for text-based content served directly to public clients. Images, videos, and archives are already compressed and will be automatically skipped.
 - `min_size = "1KB"` avoids the overhead of compressing very small files where the savings are negligible.
 - If FileHunter runs behind a reverse proxy (Nginx, Caddy, etc.) that already handles compression, keep compression **disabled** to avoid double-encoding and unnecessary CPU usage.
+
+---
+
+## 12. 🔐 Basic Authentication for Internal Services
+
+Protect an internal file server with HTTP Basic Authentication. Health check endpoints remain accessible without credentials for orchestration tools like Kubernetes.
+
+```toml
+[server]
+bind = "0.0.0.0:8080"
+
+[server.basic_auth]
+enabled = true
+username = "admin"
+password = "s3cr3t"
+realm = "internal-files"         # shown in browser login dialog
+
+[[locations]]
+prefix = "/"
+
+[[locations.paths]]
+root = "/data/internal"
+```
+
+**Key points:**
+
+- Basic Auth is **disabled by default** — you must explicitly set `enabled = true` to activate it.
+- Health check endpoints (`/health` and `/ready`) are **exempt** from authentication, ensuring Kubernetes probes and load balancer health checks continue to work.
+- Password comparison uses **constant-time XOR-fold** to prevent timing side-channel attacks.
+- The `realm` field controls the text shown in the browser's login dialog. Defaults to `"filehunter"` if omitted.
+- Both `username` and `password` must be non-empty when enabled — this is validated at startup.
+- Authentication is checked **before** rate limiting, so unauthenticated requests do not consume rate limit quota.
+- For production use, consider combining Basic Auth with TLS (e.g., via a reverse proxy) to protect credentials in transit.
